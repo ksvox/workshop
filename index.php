@@ -58,10 +58,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['password'])) {
     csrfCheck();
     $row = findPassByPassword((string)($_POST['password'] ?? ''));
     if ($row !== null) {
+        loginFailClear();
         doLogin($row);
         header('Location: index.php');
         exit;
     }
+    loginFailDelay();
     $error = 'パスワードが違うようです。';
     $me = null;
 }

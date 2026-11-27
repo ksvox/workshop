@@ -5,7 +5,26 @@ date_default_timezone_set('Asia/Tokyo');
 
 function env(string $key, string $default = ''): string {
     $v = getenv($key);
-    return ($v === false || $v === '') ? $default : $v;
+    if ($v !== false && $v !== '') return $v;
+    // DeployNow は接続情報を .env ファイルとして配置するため、そちらも読む
+    static $fileEnv = null;
+    if ($fileEnv === null) {
+        $fileEnv = [];
+        $path = __DIR__ . '/.env';
+        if (is_file($path)) {
+            foreach (file($path, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES) as $line) {
+                $line = trim($line);
+                if ($line === '' || $line[0] === '#') continue;
+                $pos = strpos($line, '=');
+                if ($pos === false) continue;
+                $k = trim(substr($line, 0, $pos));
+                $val = trim(substr($line, $pos + 1));
+                if (strlen($val) >= 2 && ($val[0] === '"' || $val[0] === "'")) $val = substr($val, 1, -1);
+                $fileEnv[$k] = $val;
+            }
+        }
+    }
+    return $fileEnv[$key] ?? $default;
 }
 
 // DATABASE_URL（mysql://ユーザー:パスワード@ホスト:ポート/DB名）の形でも受け取れるようにする
@@ -19,6 +38,16 @@ function dsnFromUrl(string $url): ?array {
     return [$dsn, urldecode((string)($p['user'] ?? '')), urldecode((string)($p['pass'] ?? ''))];
 }
 
+// DB_HOST / DB_DATABASE / DB_USERNAME … のバラバラの形からも組み立てる（DeployNow の .env の標準形）
+function dsnFromParts(): ?array {
+    $host = env('DB_HOST');
+    $name = env('DB_DATABASE', env('DB_NAME'));
+    if ($host === '' || $name === '') return null;
+    $port = env('DB_PORT', '3306');
+    $dsn = "mysql:host={$host};port={$port};dbname={$name};charset=utf8mb4";
+    return [$dsn, env('DB_USER', env('DB_USERNAME')), env('DB_PASS', env('DB_PASSWORD'))];
+}
+
 function db(): PDO {
     static $pdo = null;
     if ($pdo !== null) return $pdo;
@@ -28,6 +57,10 @@ function db(): PDO {
     if ($dsn === '' && env('DATABASE_URL') !== '') {
         // DeployNow が接続情報を URL の形で渡してくる場合の受け口
         $parsed = dsnFromUrl(env('DATABASE_URL'));
+        if ($parsed !== null) [$dsn, $user, $pass] = $parsed;
+    }
+    if ($dsn === '') {
+        $parsed = dsnFromParts();
         if ($parsed !== null) [$dsn, $user, $pass] = $parsed;
     }
     if ($dsn !== '') {
@@ -137,6 +170,26 @@ function settingSet(string $key, string $value): void {
         $st = db()->prepare("INSERT INTO settings (skey, svalue) VALUES (?, ?) ON CONFLICT(skey) DO UPDATE SET svalue = excluded.svalue");
     }
     $st->execute([$key, $value]);
+}
+
+/* ---------- ログインの総当たり対策（失敗が続くほど応答を遅くする。締め出しはしない） ---------- */
+function loginFailKey(): string {
+    return 'login_fails_' . substr(hash('sha256', (string)($_SERVER['REMOTE_ADDR'] ?? '')), 0, 16);
+}
+function loginFailDelay(): void {
+    $raw = settingGet(loginFailKey());
+    $count = 0; $since = 0;
+    if ($raw !== null && str_contains($raw, ':')) {
+        [$c, $t] = explode(':', $raw);
+        $count = (int)$c; $since = (int)$t;
+    }
+    if (time() - $since > 600) $count = 0; // 10分経ったら数え直し
+    $count++;
+    settingSet(loginFailKey(), $count . ':' . time());
+    if ($count >= 3) sleep(min(8, 1 << min(3, $count - 3))); // 3回目から 1・2・4・8秒
+}
+function loginFailClear(): void {
+    settingSet(loginFailKey(), '0:' . time());
 }
 
 /* ---------- プロンプターの曲 ---------- */
