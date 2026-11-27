@@ -1,0 +1,137 @@
+/* 英語で歌おう！練習アプリ ― 黒板トップ＆管理画面 */
+* { margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+html, body { min-height:100%; }
+
+/* ===== 黒板ページ ===== */
+body.board {
+  background:
+    radial-gradient(ellipse at 30% 20%, rgba(255,255,255,.06), transparent 55%),
+    radial-gradient(ellipse at 75% 85%, rgba(255,255,255,.04), transparent 50%),
+    linear-gradient(160deg, #20503a 0%, #1a4430 45%, #143626 100%);
+  border:14px solid #6e4a2c;
+  box-shadow: inset 0 0 0 4px #4e3319, inset 0 0 90px rgba(0,0,0,.55);
+  min-height:100dvh;
+  color:#f7f4e9;
+  font-family:"Hannotate SC","Kaisei Decol","Segoe Print","Bradley Hand","Hiragino Maru Gothic ProN","Hiragino Sans",sans-serif;
+  display:flex; align-items:center; justify-content:center;
+  padding:34px 18px;
+}
+.boardInner { width:100%; max-width:640px; text-align:center; }
+.boardInner .notes {
+  font-size:clamp(20px, 4.5vw, 32px); letter-spacing:.8em; color:#ffe9a8;
+  text-shadow:0 0 2px rgba(255,255,255,.5); margin-bottom:10px; opacity:.9;
+}
+.boardTitle {
+  font-size:clamp(40px, 9.5vw, 74px); font-weight:700; line-height:1.3; letter-spacing:.04em;
+  color:#fdfbf3;
+  text-shadow:0 0 1px rgba(255,255,255,.8), 0 0 9px rgba(255,255,255,.22), 1px 2px 0 rgba(0,0,0,.18);
+}
+.boardSub {
+  font-size:.62em; letter-spacing:.35em; color:#ffe9a8;
+  border-bottom:3px solid rgba(255,233,168,.65);
+  padding-bottom:2px;
+}
+.chalkNote { margin-top:26px; font-size:clamp(15px, 3.6vw, 19px); line-height:1.8; color:#e9e5d2; }
+.chalkError { margin-top:14px; font-size:17px; color:#ffb3ab; }
+.chalkForm { margin-top:20px; display:flex; flex-direction:column; gap:12px; align-items:center; }
+.chalkForm label { font-size:14px; color:#d8d3bd; }
+.chalkForm input[type="password"] {
+  width:min(78vw, 340px); background:rgba(255,255,255,.05);
+  border:none; border-bottom:2px solid rgba(247,244,233,.75); border-radius:2px;
+  color:#fdfbf3; font-size:20px; text-align:center; padding:10px 8px; outline:none;
+  font-family:inherit;
+}
+.chalkForm input[type="password"]::placeholder { color:rgba(247,244,233,.45); }
+.chalkForm input[type="password"]:focus { border-bottom-color:#ffe9a8; background:rgba(255,255,255,.09); }
+.chalkForm button {
+  margin-top:8px; background:transparent; color:#fdfbf3; cursor:pointer;
+  border:2px solid rgba(253,251,243,.85); border-radius:12px;
+  font-size:19px; font-weight:700; padding:10px 42px; font-family:inherit;
+  text-shadow:0 0 1px rgba(255,255,255,.6);
+}
+.chalkForm button:hover { background:rgba(255,255,255,.12); }
+.chalkForm button:active { transform:scale(.97); }
+.boardMenu {
+  margin:34px auto 0; display:grid; grid-template-columns:repeat(3, 1fr);
+  gap:16px; max-width:600px;
+}
+.menuBtn {
+  border:2.5px solid rgba(253,251,243,.8); border-radius:18px;
+  padding:16px 4px 12px; display:flex; flex-direction:column; align-items:center; gap:7px;
+  text-decoration:none; background:rgba(255,255,255,.03);
+  box-shadow:0 0 1px rgba(255,255,255,.4), inset 0 0 12px rgba(255,255,255,.04);
+}
+.menuBtn:hover { background:rgba(255,255,255,.1); border-color:#ffe9a8; }
+.menuBtn:active { transform:scale(.97); }
+.menuBtn .mark { font-size:clamp(30px, 7.5vw, 44px); line-height:1.1; }
+.menuBtn .cap {
+  font-size:clamp(13.5px, 3.6vw, 17.5px); font-weight:700; color:#fdfbf3;
+  letter-spacing:.03em; text-align:center; line-height:1.35;
+  text-shadow:0 0 1px rgba(255,255,255,.6);
+}
+.menuBtn .cap small { display:block; font-size:.76em; color:#d8d3bd; font-weight:400; letter-spacing:.05em; }
+.boardFoot { margin-top:38px; }
+/* 黒板消し＝管理画面の入口（管理者の時だけ表示） */
+.eraser {
+  position:fixed; right:30px; bottom:26px; width:108px; text-decoration:none;
+  transform:rotate(-4deg); filter:drop-shadow(2px 4px 4px rgba(0,0,0,.45)); z-index:5;
+}
+.eraserTop { display:block; height:15px; background:linear-gradient(#c1925e, #9a6f42); border-radius:7px 7px 2px 2px; }
+.eraserFelt {
+  display:flex; align-items:center; justify-content:center; height:25px;
+  background:linear-gradient(#55555e, #33333a); border-radius:2px 2px 7px 7px;
+  color:#eae6d3; font-size:12px; font-weight:700; letter-spacing:.22em; text-indent:.22em;
+}
+.eraser:hover { transform:rotate(-4deg) translateY(-2px); }
+.chalkStick {
+  position:fixed; right:158px; bottom:34px; width:46px; height:9px;
+  background:#f5f2ea; border-radius:5px; transform:rotate(3deg); opacity:.92;
+  box-shadow:1px 2px 3px rgba(0,0,0,.35); z-index:5;
+}
+@media (max-width:560px) {
+  .eraser { width:86px; right:20px; bottom:18px; }
+  .chalkStick { right:120px; bottom:26px; width:36px; }
+  .boardMenu { gap:11px; }
+}
+.logoutLink { color:#cfc9ae; font-size:15px; }
+
+/* ===== 管理画面など（読みやすい通常デザイン） ===== */
+body.plain {
+  background:#141824; color:#f5f2ea; min-height:100dvh;
+  font-family:"Hiragino Kaku Gothic ProN","Hiragino Sans","Noto Sans JP",sans-serif;
+}
+.plainWrap { max-width:720px; margin:0 auto; padding:22px 18px 50px; }
+.plainWrap .back a { color:#9aa3b8; text-decoration:none; font-size:14px; }
+.plainWrap h1 { font-size:26px; margin:14px 0 18px; }
+.plainWrap h2 { font-size:19px; margin:28px 0 12px; color:#ffd166; }
+.plainWrap p { line-height:1.8; }
+.plainWrap .note { color:#9aa3b8; font-size:13.5px; margin-top:16px; line-height:1.8; }
+.okMsg { background:#1e3a2a; border:1px solid #2f6b45; color:#b9f0cd; padding:10px 14px; border-radius:10px; margin-bottom:14px; }
+.errMsg { background:#3d2226; border:1px solid #7a4450; color:#ffb3ab; padding:10px 14px; border-radius:10px; margin-bottom:14px; }
+.passTable { width:100%; border-collapse:collapse; margin-bottom:6px; }
+.passTable th, .passTable td { border-bottom:1px solid #2c3550; padding:10px 8px; text-align:left; font-size:15.5px; }
+.passTable th { color:#9aa3b8; font-weight:600; }
+.adminForm { display:flex; flex-direction:column; gap:8px; max-width:440px; }
+.adminForm label { font-size:14px; color:#9aa3b8; margin-top:8px; }
+.adminForm input {
+  background:#1d2334; border:1px solid #46506e; border-radius:10px; color:#f5f2ea;
+  font-size:17px; padding:10px 12px; font-family:inherit;
+}
+.adminForm button, .smallBtn {
+  background:#ffd166; color:#141824; border:none; cursor:pointer; border-radius:10px;
+  font-size:16px; font-weight:700; padding:11px 20px; margin-top:14px; font-family:inherit;
+}
+.smallBtn { padding:7px 14px; font-size:14px; margin-top:0; }
+.smallBtn.danger { background:#3d2226; color:#ff9d9d; border:1px solid #7a4450; }
+.smallBtn.linkBtn { display:inline-block; text-decoration:none; background:#262e47; color:#f5f2ea; border:1px solid #46506e; }
+.smallBtn.linkBtn.big { background:#ffd166; color:#141824; border:none; font-size:16.5px; padding:11px 22px; }
+/* プロンプター曲目一覧 */
+.songList { display:flex; flex-direction:column; gap:12px; }
+.songRow {
+  display:flex; align-items:center; gap:10px;
+  background:#1d2334; border:1px solid #2c3550; border-radius:14px; padding:12px 14px;
+}
+.songMain { flex:1; display:flex; flex-direction:column; gap:2px; text-decoration:none; min-width:0; }
+.songTitle { color:#f5f2ea; font-size:20px; font-weight:700; }
+.songGo { color:#ffd166; font-size:13.5px; }
+.songRow form { margin:0; }
