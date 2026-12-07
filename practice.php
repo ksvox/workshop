@@ -13,6 +13,12 @@ $initial = ((int)($_GET['p'] ?? 1) === 2) ? 'p2' : 'p1';
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="apple-mobile-web-app-title" content="英語で歌おう">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="manifest" href="manifest.webmanifest">
 <title>音素練習｜英語で歌おう！練習アプリ</title>
 <link rel="stylesheet" href="style.css">
 <style>
@@ -27,8 +33,16 @@ $initial = ((int)($_GET['p'] ?? 1) === 2) ? 'p2' : 'p1';
     border-radius:999px; padding:8px 18px; font-size:16px; font-weight:700; font-family:inherit;
   }
   .pracTab.on { background:#ffd166; color:#141824; border-color:#ffd166; }
-  #stage { flex:1; display:flex; flex-direction:column; justify-content:center; align-items:center; padding:10px 4vw; text-align:center; min-height:0; }
-  .pstage { display:none; width:100%; }
+  .pracVideoBtn { border-color:#e0665f; background:rgba(196,48,43,.18); color:#ffd9d6; }
+  /* 復習動画の埋め込みプレーヤー（アプリの中で動画だけを大きく見せる） */
+  #ytOverlay { display:none; position:fixed; inset:0; z-index:60; background:#000; flex-direction:column; }
+  #ytOverlay.show { display:flex; }
+  #ytFrame { flex:1; width:100%; border:0; }
+  .ytBar { flex:none; display:flex; align-items:center; gap:12px; padding:10px 12px calc(10px + env(safe-area-inset-bottom)); background:rgba(16,20,32,.97); }
+  .ytBar a { color:#8fb4ff; font-size:14.5px; flex:1; }
+  .ytCloseBtn { border:1px solid #46506e; background:#262e47; color:#f5f2ea; cursor:pointer; border-radius:10px; padding:10px 16px; font-size:15px; font-weight:700; font-family:inherit; }
+  #stage { flex:1; overflow-y:auto; padding:0; text-align:center; min-height:0; scroll-behavior:smooth; }
+  .pstage { display:none; width:100%; padding:1vh 2vw 8vh; }
   .pstage.show { display:block; }
   .lt { display:inline-block; transition:transform .08s ease, color .08s ease; }
   .lt.vowel { color:#ff6b6b; }
@@ -36,17 +50,22 @@ $initial = ((int)($_GET['p'] ?? 1) === 2) ? 'p2' : 'p1';
   .lt.on { color:#ffd166; transform:scale(1.22); }
   .lt.vowel.on { color:#ff6b6b; transform:scale(1.22); }
   .grp { white-space:nowrap; }
-  .p1wrap { display:flex; flex-wrap:wrap; justify-content:center; }
+  .p1wrap { display:block; }
   .p1line {
-    flex:0 0 50%; display:flex; justify-content:center; gap:.9em; line-height:1.25;
-    font-size:clamp(40px, 12.5vh, 130px); font-weight:700; letter-spacing:.04em; margin-top:2vh;
+    display:flex; justify-content:center; line-height:1.3; padding:3vh 0;
+    font-size:calc(clamp(60px, min(24vh, 17vw), 300px) * var(--pScale, 1)); font-weight:700; letter-spacing:.04em;
   }
   .p2line {
     display:flex; justify-content:center; align-items:baseline; gap:.7em; line-height:1.3;
-    font-size:clamp(28px, 8.8vh, 92px); font-weight:700;
+    font-size:calc(clamp(60px, min(25vh, 17vw), 320px) * var(--pScale, 1)); font-weight:700; padding:2.6vh 0;
   }
-  .p2line + .p2line { margin-top:2.6vh; }
-  .p2line .sep { color:#77809a; font-size:.62em; }
+  .pracHead, #controls { transition:opacity .35s ease; }
+  /* 再生中は操作部分を画面の枠から外し、表示エリアを全画面にする（タップで浮かび上がる） */
+  body.playing .pracHead { position:fixed; top:0; left:0; right:0; z-index:30; background:rgba(20,24,40,.88); }
+  body.playing #controls { position:fixed; bottom:0; left:0; right:0; z-index:30; }
+  body.playing #status { display:none; }
+  body.playing .pracHead, body.playing #controls { opacity:0; pointer-events:none; }
+  body.playing.uiShow .pracHead, body.playing.uiShow #controls { opacity:1; pointer-events:auto; }
   .p2line .chunk { margin-left:.55em; }
   #status { flex:none; text-align:center; font-size:clamp(14px, 2vw, 19px); color:#9aa3b8; padding:2px 10px 8px; min-height:1.5em; letter-spacing:.12em; }
   #controls {
@@ -65,12 +84,18 @@ $initial = ((int)($_GET['p'] ?? 1) === 2) ? 'p2' : 'p1';
   .ctl label { font-size:14px; color:#9aa3b8; white-space:nowrap; }
   .ctl .val { font-size:20px; font-weight:700; min-width:3.2em; text-align:center; }
   input[type=range] { width:min(38vw, 260px); accent-color:#ffd166; height:34px; }
+  .miniBtn {
+    border:1px solid #46506e; background:#262e47; color:#f5f2ea; cursor:pointer;
+    border-radius:10px; width:44px; height:44px; font-size:22px; font-weight:700; font-family:inherit;
+  }
+  /* カウントダウン（予備拍に合わせて大きな数字を中央に出す） */
+  #countOverlay { position:fixed; inset:0; display:none; align-items:center; justify-content:center; z-index:40; pointer-events:none; }
+  #countOverlay.show { display:flex; }
+  #countNum { font-size:clamp(150px, 38vmin, 340px); font-weight:800; color:#ffd166; line-height:1; text-shadow:0 0 34px rgba(255,209,102,.45); }
   @media (orientation: portrait) {
     #playBtn { width:76px; height:76px; font-size:30px; }
-    .p1line { flex:0 0 100%; font-size:clamp(30px, 9vw, 60px); }
-    .p2line { flex-direction:column; align-items:center; gap:1.4vh; font-size:clamp(24px, 5.4vh, 42px); }
-    .p2line + .p2line { margin-top:1.4vh; }
-    .p2line .sep { display:none; }
+    .p1line { font-size:calc(clamp(50px, 18vw, 135px) * var(--pScale, 1)); }
+    .p2line { font-size:calc(clamp(52px, 18vw, 140px) * var(--pScale, 1)); }
   }
 </style>
 </head>
@@ -80,6 +105,7 @@ $initial = ((int)($_GET['p'] ?? 1) === 2) ? 'p2' : 'p1';
     <div class="pracTabs">
       <button class="pracTab" data-page="p1">Practice 1</button>
       <button class="pracTab" data-page="p2">Practice 2</button>
+      <button class="pracTab pracVideoBtn" id="videoBtn" type="button">▶ 復習動画</button>
     </div>
   </div>
 
@@ -87,6 +113,8 @@ $initial = ((int)($_GET['p'] ?? 1) === 2) ? 'p2' : 'p1';
     <div id="stageP1" class="pstage"><div class="p1wrap" id="p1wrap"></div></div>
     <div id="stageP2" class="pstage"></div>
   </div>
+
+  <div id="countOverlay"><span id="countNum"></span></div>
 
   <div id="status">▶ ボタンでスタート</div>
 
@@ -96,6 +124,20 @@ $initial = ((int)($_GET['p'] ?? 1) === 2) ? 'p2' : 'p1';
       <label>テンポ</label>
       <input type="range" id="tempo" min="50" max="160" step="1" value="80">
       <div class="val"><span id="tempoVal">80</span></div>
+    </div>
+    <div class="ctl">
+      <label>文字</label>
+      <button type="button" id="fontMinus" class="miniBtn">−</button>
+      <div class="val"><span id="fontVal">100%</span></div>
+      <button type="button" id="fontPlus" class="miniBtn">＋</button>
+    </div>
+  </div>
+
+  <div id="ytOverlay">
+    <iframe id="ytFrame" title="復習動画" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen></iframe>
+    <div class="ytBar">
+      <a href="https://youtu.be/Ns-iZUgY86g?t=267" target="_blank" rel="noopener">うまく再生できない時は、こちら（YouTubeで開く）</a>
+      <button type="button" class="ytCloseBtn" id="ytClose">✕ 閉じる</button>
     </div>
   </div>
 
@@ -117,24 +159,15 @@ function initAudio() {
   const nd = noiseBuf.getChannelData(0);
   for (let i = 0; i < nd.length; i++) nd[i] = Math.random() * 2 - 1;
 }
-// メトロノームの「カチッ」という音（小節の頭は強く・高く）
+// メトロノームの音（電子音：小節の頭は高く。単体メトロノームと同音・2026-11-28変更）
 function metroClick(accent, t) {
-  const src = ctx.createBufferSource(); src.buffer = noiseBuf;
-  src.playbackRate.value = 0.9 + Math.random() * 0.2;
-  const bp = ctx.createBiquadFilter(); bp.type = 'bandpass';
-  bp.frequency.value = accent ? 3400 : 2600; bp.Q.value = 1.4;
+  const o = ctx.createOscillator(); o.type = 'square';
+  o.frequency.value = accent ? 1568 : 1046;
   const g = ctx.createGain();
-  g.gain.setValueAtTime(accent ? 0.85 : 0.6, t);
-  g.gain.exponentialRampToValueAtTime(0.0008, t + 0.045);
-  src.connect(bp); bp.connect(g); g.connect(sessionGain);
-  src.start(t); src.stop(t + 0.06);
-  const o = ctx.createOscillator(); o.type = 'sine';
-  o.frequency.setValueAtTime(accent ? 1900 : 1500, t);
-  const g2 = ctx.createGain();
-  g2.gain.setValueAtTime(accent ? 0.22 : 0.15, t);
-  g2.gain.exponentialRampToValueAtTime(0.0008, t + 0.03);
-  o.connect(g2); g2.connect(sessionGain);
-  o.start(t); o.stop(t + 0.04);
+  g.gain.setValueAtTime(accent ? 0.3 : 0.22, t);
+  g.gain.exponentialRampToValueAtTime(0.0008, t + 0.06);
+  o.connect(g); g.connect(sessionGain);
+  o.start(t); o.stop(t + 0.07);
 }
 
 /* ================= アルファベット練習 ================= */
@@ -163,22 +196,16 @@ P1_GROUPS.forEach((g, gi) => {
   $('p1wrap').appendChild(line);
 });
 // Practice 2：3文字を1つずつ（4分）＋休符（4分）＋一呼吸でまとめて（8分・8分・4分）＋休符×2。1グループ＝2小節 ×9
+// 表示は1グループ＝1行で9行に並べ、再生に合わせて1行ずつ上へ送る（2026-11-27、先生の指定）
 P2_GROUPS.forEach((g, gi) => {
-  if (gi % 3 === 0) {
-    const line = document.createElement('div');
-    line.className = 'p2line';
-    line.id = 'p2line' + (gi / 3);
-    stageP2.appendChild(line);
-  }
-  const line = $('p2line' + Math.floor(gi / 3));
-  if (gi % 3 !== 0) {
-    const sep = document.createElement('span');
-    sep.className = 'sep'; sep.textContent = '|';
-    line.appendChild(sep);
-  }
+  const line = document.createElement('div');
+  line.className = 'p2line';
+  line.id = 'p2line' + gi;
+  stageP2.appendChild(line);
   const grp = document.createElement('span');
   grp.className = 'grp';
   const singles = document.createElement('span');
+  singles.className = 'singles';
   g.forEach((ch, k) => {
     if (k) singles.appendChild(document.createTextNode(' '));
     singles.appendChild(letterSpan(ch, VOWELS.includes(ch) ? ' vowel' : ''));
@@ -221,6 +248,26 @@ let prac = null, pracTimer = null;
 const pageTempo = { p1: 80, p2: 80 };
 const state = { page: INITIAL_PAGE, bpm: pageTempo[INITIAL_PAGE] };
 
+/* ================= 再生中は操作部分を消す（タップで浮かび上がり、4秒でまた消える） ================= */
+let uiHideTimer = null;
+function showUI() {
+  if (!prac) return;
+  document.body.classList.add('uiShow');
+  if (uiHideTimer) clearTimeout(uiHideTimer);
+  uiHideTimer = setTimeout(() => document.body.classList.remove('uiShow'), 4000);
+}
+document.addEventListener('pointerdown', () => { if (prac) showUI(); });
+document.addEventListener('input', () => { if (prac) showUI(); });
+
+// 再生中、今の行が常に見えるようステージを滑らかに送る
+function scrollToLine(el) {
+  const line = el.closest('.p1line, .p2line');
+  if (!line) return;
+  const stage = $('stage');
+  const y = stage.scrollTop + (line.getBoundingClientRect().top - stage.getBoundingClientRect().top) - stage.clientHeight * 0.28;
+  stage.scrollTo({ top: Math.max(0, y), behavior: 'smooth' });
+}
+
 function startPractice() {
   initAudio();
   if (ctx.state === 'suspended') ctx.resume();
@@ -237,6 +284,9 @@ function startPractice() {
   };
   $('playBtn').textContent = '■';
   statusEl.textContent = 'カウント 4';
+  document.body.classList.add('playing');
+  document.body.classList.remove('uiShow');
+  $('stage').scrollTo({ top: 0 });
   pracTimer = setInterval(pracTick, 25);
   requestAnimationFrame(pracLoop);
 }
@@ -254,7 +304,12 @@ function pracLoop() {
   const pos = (ctx.currentTime - prac.startTime) / prac.eighthDur;
   if (pos < 0) {
     const c = Math.ceil(-pos / 2);
-    if (c !== prac.lastCount) { prac.lastCount = c; statusEl.textContent = 'カウント ' + c; }
+    if (c !== prac.lastCount) {
+      prac.lastCount = c;
+      statusEl.textContent = 'カウント ' + c;
+      $('countNum').textContent = ({ 1: '①', 2: '②', 3: '③', 4: '④' })[c] || '';
+      $('countOverlay').classList.add('show');
+    }
   } else if (pos >= prac.totalEighths) {
     stopPractice(true);
     return;
@@ -262,21 +317,25 @@ function pracLoop() {
     if (prac.lastCount !== 0) {
       prac.lastCount = 0;
       statusEl.textContent = state.page === 'p1' ? 'Practice 1' : 'Practice 2';
+      $('countOverlay').classList.remove('show');
     }
     const ev = prac.events.find(e => pos >= e.startE && pos < e.endE);
     const el = ev && !ev.filler ? ev.el : null;
     if (el !== prac.currentEl) {
       if (prac.currentEl) prac.currentEl.classList.remove('on');
-      if (el) el.classList.add('on');
+      if (el) { el.classList.add('on'); scrollToLine(el); }
       prac.currentEl = el;
     }
   }
   requestAnimationFrame(pracLoop);
 }
 function stopPractice(finished) {
+  if (uiHideTimer) { clearTimeout(uiHideTimer); uiHideTimer = null; }
+  document.body.classList.remove('playing', 'uiShow');
   if (pracTimer) { clearInterval(pracTimer); pracTimer = null; }
   if (prac && prac.currentEl) prac.currentEl.classList.remove('on');
   prac = null;
+  $('countOverlay').classList.remove('show');
   if (sessionGain) {
     const g = sessionGain, t = ctx.currentTime;
     g.gain.cancelScheduledValues(t);
@@ -288,6 +347,18 @@ function stopPractice(finished) {
   $('playBtn').textContent = '▶';
   statusEl.textContent = finished ? 'おつかれさまでした' : '▶ ボタンでスタート';
 }
+/* 文字の大きさ（プロンプターと同じ操作。70〜140%、端末に覚える） */
+let fontScale = parseFloat(localStorage.getItem('practiceFontScale') || '1');
+if (!(fontScale >= 0.7 && fontScale <= 1.4)) fontScale = 1;
+function applyFont() {
+  document.documentElement.style.setProperty('--pScale', fontScale);
+  $('fontVal').textContent = Math.round(fontScale * 100) + '%';
+  localStorage.setItem('practiceFontScale', String(fontScale));
+}
+$('fontMinus').addEventListener('click', () => { fontScale = Math.max(0.7, Math.round((fontScale - 0.05) * 100) / 100); applyFont(); });
+$('fontPlus').addEventListener('click', () => { fontScale = Math.min(1.4, Math.round((fontScale + 0.05) * 100) / 100); applyFont(); });
+applyFont();
+
 $('playBtn').addEventListener('click', () => { if (prac) stopPractice(false); else startPractice(); });
 $('tempo').addEventListener('input', e => {
   state.bpm = parseInt(e.target.value, 10);
@@ -304,9 +375,21 @@ function setPage(p) {
   $('tempo').value = state.bpm;
   $('tempoVal').textContent = state.bpm;
   statusEl.textContent = '▶ ボタンでスタート';
+  $('stage').scrollTop = 0;
 }
-document.querySelectorAll('.pracTab').forEach(b => b.addEventListener('click', () => setPage(b.dataset.page)));
+document.querySelectorAll('.pracTab[data-page]').forEach(b => b.addEventListener('click', () => setPage(b.dataset.page)));
 setPage(INITIAL_PAGE);
+
+/* 復習動画（先生指定のYouTube動画を、4分27秒のところからアプリ内で開く） */
+$('videoBtn').addEventListener('click', () => {
+  if (prac) stopPractice(false);
+  $('ytFrame').src = 'https://www.youtube.com/embed/Ns-iZUgY86g?si=P7uSWns1BP5Q0IUe&start=267';
+  $('ytOverlay').classList.add('show');
+});
+$('ytClose').addEventListener('click', () => {
+  $('ytOverlay').classList.remove('show');
+  $('ytFrame').src = '';
+});
 
 window.__prac = {
   get active() { return !!prac; },
@@ -315,5 +398,6 @@ window.__prac = {
   totalEighths: () => state.page === 'p1' ? 64 : 144
 };
 </script>
+<script>document.addEventListener('click',function(e){var a=e.target.closest('a');if(!a||!a.href||a.target)return;var u=new URL(a.href,location.href);if(u.origin!==location.origin)return;if(u.pathname===location.pathname&&u.hash)return;if(u.href===location.href)return;e.preventDefault();location.href=a.href;},true);</script>
 </body>
 </html>

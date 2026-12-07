@@ -31,6 +31,12 @@ if (adminPassRow() === null) {
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="apple-mobile-web-app-title" content="英語で歌おう">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="manifest" href="manifest.webmanifest">
 <title>初期設定｜英語で歌おう！練習アプリ</title>
 <link rel="stylesheet" href="style.css">
 </head>
@@ -48,6 +54,7 @@ if (adminPassRow() === null) {
       <button type="submit">設定する</button>
     </form>
   </div>
+<script>document.addEventListener('click',function(e){var a=e.target.closest('a');if(!a||!a.href||a.target)return;var u=new URL(a.href,location.href);if(u.origin!==location.origin)return;if(u.pathname===location.pathname&&u.hash)return;if(u.href===location.href)return;e.preventDefault();location.href=a.href;},true);</script>
 </body>
 </html><?php
     exit;
@@ -74,8 +81,20 @@ $me = $me ?? currentPass();
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="apple-mobile-web-app-title" content="英語で歌おう">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="manifest" href="manifest.webmanifest">
 <title>英語で歌おう！練習アプリ</title>
 <link rel="stylesheet" href="style.css">
+<style>
+  .menuBtn.wide { grid-column:1 / -1; flex-direction:row; justify-content:center; padding:13px 4px; }
+  .menuBtn.off { opacity:.35; filter:grayscale(1); pointer-events:none; }
+  .boardCopy { margin-top:34px; font-size:13px; letter-spacing:.08em; }
+  .boardCopy a { color:#cfc9ae; text-decoration:none; border-bottom:1px solid rgba(207,201,174,.45); padding-bottom:1px; }
+</style>
 </head>
 <body class="board">
   <div class="boardInner">
@@ -97,7 +116,12 @@ $me = $me ?? currentPass();
         <a class="menuBtn" href="practice.php?p=2"><span class="mark">🔡</span><span class="cap">音素練習<small>Practice 2</small></span></a>
         <a class="menuBtn" href="song.php"><span class="mark">🎤</span><span class="cap">基礎練習<small>聖者の行進</small></span></a>
         <a class="menuBtn" href="lyrics.php"><span class="mark">📝</span><span class="cap">歌詞表示<small>メモ付き</small></span></a>
+        <?php if ($me['kind'] === 'admin'): ?>
         <a class="menuBtn" href="prompter.php"><span class="mark">📺</span><span class="cap">プロンプター</span></a>
+        <?php else: ?>
+        <span class="menuBtn off" aria-disabled="true"><span class="mark">📺</span><span class="cap">プロンプター</span></span>
+        <?php endif; ?>
+        <a class="menuBtn wide" href="metronome.php"><span class="mark">⏱️</span><span class="cap">メトロノーム</span></a>
       </nav>
       <p class="boardFoot">
         <?php if ($me['kind'] === 'guest' && !empty($me['expires_on'])): ?>
@@ -106,6 +130,7 @@ $me = $me ?? currentPass();
         <a href="logout.php" class="logoutLink">ログアウト</a>
       </p>
     <?php endif; ?>
+    <p class="boardCopy"><a href="https://www.ksvox.net/" target="_blank" rel="noopener">©K's VOX</a></p>
   </div>
   <?php if ($me !== null && $me['kind'] === 'admin'): ?>
     <span class="chalkStick"></span>
@@ -113,5 +138,6 @@ $me = $me ?? currentPass();
       <span class="eraserTop"></span><span class="eraserFelt">管理画面</span>
     </a>
   <?php endif; ?>
+<script>document.addEventListener('click',function(e){var a=e.target.closest('a');if(!a||!a.href||a.target)return;var u=new URL(a.href,location.href);if(u.origin!==location.origin)return;if(u.pathname===location.pathname&&u.hash)return;if(u.href===location.href)return;e.preventDefault();location.href=a.href;},true);</script>
 </body>
 </html>
